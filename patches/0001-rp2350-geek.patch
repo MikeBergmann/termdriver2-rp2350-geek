@@ -1,0 +1,161 @@
+diff --git a/common/drawscreen.c b/common/drawscreen.c
+index 3de8328..5c930aa 100644
+--- a/common/drawscreen.c
++++ b/common/drawscreen.c
+@@ -96,7 +96,7 @@ void line1(uint8_t *dst, int y)
+     line_text(dst, 1), modulate(dst, 12);
+   else if (y == 42)
+     line_text(dst, 2), modulate(dst, 13);
+-  else if (y < 238)
++  else if (y < 135)
+     line_text(dst, y - 40);
+   else
+     memset(dst, 0x00, 3 * 240 / 2);
+diff --git a/common/text.c b/common/text.c
+index 5ffa896..e5c27d7 100644
+--- a/common/text.c
++++ b/common/text.c
+@@ -44,7 +44,7 @@ static void sgr_0(void)
+ void text_init()
+ {
+   screen.cols = 40;
+-  screen.rows = 22;
++  screen.rows = 10;
+   cx = cy = 0;
+   sgr_0();
+   screen_y = 0;
+diff --git a/firmware/main.c b/firmware/main.c
+index 8cc12e5..ef2a561 100644
+--- a/firmware/main.c
++++ b/firmware/main.c
+@@ -27,10 +27,11 @@ extern volatile screen_t screen;
+ 
+ #define uart uart1
+ 
+-#define UART_TX_PIN 8
+-#define UART_RX_PIN 9
+-#define DTR_PIN     12
+-#define RTS_PIN     13
++// RP2350-GEEK: H3 header = UART1, H1 pins 3/4 = DTR/RTS (GP12 is LCD reset)
++#define UART_TX_PIN 4
++#define UART_RX_PIN 5
++#define DTR_PIN     28
++#define RTS_PIN     29
+ 
+ extern void lamps_age(void);
+ 
+@@ -249,7 +250,7 @@ static void locked_action(uint32_t action)
+   switch (action) {
+ 
+   case 0:
+-    reset_usb_boot(1<<PICO_DEFAULT_LED_PIN,0); //invokes reset into bootloader mode
++    reset_usb_boot(0,0); //invokes reset into bootloader mode
+     break;
+ 
+   case 1:
+diff --git a/firmware/panel.c b/firmware/panel.c
+index 4eec6f6..4e4116a 100644
+--- a/firmware/panel.c
++++ b/firmware/panel.c
+@@ -22,10 +22,16 @@
+ #define USE_DMA 1
+ 
+ // #define PIN_MISO 13
+-#define PIN_SCK  14
+-#define PIN_MOSI 15
+-#define PIN_RES  11    // panel reset
+-#define PIN_DC   10    // panel Command/Data
++// RP2350-GEEK, 240x135 panel
++#define PIN_SCK  10
++#define PIN_MOSI 11
++#define PIN_RES  12    // panel reset
++#define PIN_DC   8     // panel Command/Data
++#define PIN_CS   9
++#define PIN_BL   25
++#define PANEL_H  135
++#define X_OFF    40
++#define Y_OFF    53
+ 
+ #define ST7789_NOP 0x00
+ #define ST7789_SWRESET 0x01
+@@ -103,19 +109,20 @@ static void datan(size_t n, const uint8_t *p)
+   spi_write_blocking(spi, p, n);
+ }
+ 
+-static void set_window(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1)
++static void set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
+ {
++  x0 += X_OFF; x1 += X_OFF; y0 += Y_OFF; y1 += Y_OFF;
+   command(ST7789_CASET);
+   {
+     uint8_t d[4] = {
+-      0, x0, 0, x1
++      x0 >> 8, x0, x1 >> 8, x1
+     };
+     datan(sizeof(d), d);
+   }
+   command(ST7789_RASET);
+   {
+     uint8_t d[4] = {
+-      0, y0, 0, y1
++      y0 >> 8, y0, y1 >> 8, y1
+     };
+     datan(sizeof(d), d);
+   }
+@@ -124,8 +131,8 @@ static void set_window(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1)
+ 
+ static void cls()
+ {
+-  set_window(0, 0, 239, 239);
+-  for (int i = 0; i < (240 * 240 * 12 / 8); i++)
++  set_window(0, 0, 239, PANEL_H - 1);
++  for (int i = 0; i < (240 * PANEL_H * 12 / 8); i++)
+     data1(0);
+ }
+ 
+@@ -156,7 +163,7 @@ static void show_code()
+ 
+ static void show_splash()
+ {
+-  int y = 180;
++  int y = 70;
+   set_window(0, y, GUIDE_W - 1, y + GUIDE_H - 1);
+   for (int i = 0; i < sizeof(guide_240); i++)
+     data1(guide_240[i]);
+@@ -203,12 +210,12 @@ static void render()
+                       false); // don't start yet
+ #endif
+ 
+-  set_window(0, 0, 239, 239);
++  set_window(0, 0, 239, PANEL_H - 1);
+   gpio_put(PIN_DC, 1);
+   screen.y = screen_y;
+ 
+   if (1) {
+-    for (int y = 0; y < 240; y++) {
++    for (int y = 0; y < PANEL_H; y++) {
+       int w = (y & 1);
+       line1(linebuf[w], y);
+ #if !USE_DMA
+@@ -320,6 +327,12 @@ void panel_init()
+   gpio_set_dir(PIN_RES, GPIO_OUT);
+   gpio_init(PIN_DC);
+   gpio_set_dir(PIN_DC, GPIO_OUT);
++  gpio_init(PIN_CS);
++  gpio_set_dir(PIN_CS, GPIO_OUT);
++  gpio_put(PIN_CS, 0);
++  gpio_init(PIN_BL);
++  gpio_set_dir(PIN_BL, GPIO_OUT);
++  gpio_put(PIN_BL, 1);
+ 
+   // Enable SPI 0 at 1 MHz and connect to GPIOs
+   spi_init(spi, 62500000);
+@@ -339,7 +352,7 @@ void panel_init()
+   // sleep_ms(150);
+ 
+   command(ST7789_MADCTL);
+-  data1(0x0);
++  data1(0x70);  // landscape, per Waveshare LCD_1in14
+   command(ST7789_FRMCTR2);
+   data1(0xc);
+   data1(0xc);

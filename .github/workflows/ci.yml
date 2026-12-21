@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git cmake build-essential pkg-config libusb-1.0-0-dev \
+            python3 python3-numpy python3-pil \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      - name: Cache Pico SDK and picotool
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/pico-sdk
+            ~/.local/bin/picotool
+            ~/.local/share/picotool
+          key: pico-sdk-2.1.1-${{ hashFiles('setup.sh') }}
+
+      - name: Set up Pico SDK and picotool
+        run: ./setup.sh
+
+      - name: Build
+        run: ./build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: td2-uf2
+          path: dist/td2.uf2
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes dist/td2.uf2
