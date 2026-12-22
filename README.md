@@ -1,5 +1,7 @@
 # TermDriver2 for the Waveshare [RP2350-GEEK](https://www.waveshare.com/wiki/RP2350-GEEK)
 
+[![CI](https://github.com/MikeBergmann/termdriver2-rp2350-geek/actions/workflows/ci.yml/badge.svg)](https://github.com/MikeBergmann/termdriver2-rp2350-geek/actions/workflows/ci.yml)
+
 Unofficial port of [jamesbowman/termdriver2](https://github.com/jamesbowman/termdriver2) (USB-serial terminal with a 240x240 display) to the [Waveshare RP2350-GEEK](https://www.waveshare.com/wiki/RP2350-GEEK) (240x135 display). This port is not endorsed by the original author. This repo holds only the changes: upstream is a submodule pinned to a fixed version, and `patches/` is applied on top at build time.
 
 ## Layout
