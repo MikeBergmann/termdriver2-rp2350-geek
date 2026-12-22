@@ -1,4 +1,4 @@
-# TermDriver2 for the Waveshare [RP2350-GEEK](https://www.waveshare.com/wiki/RP2350-GEEK)
+# TermDriver2 for the Waveshare RP2350-GEEK
 
 [![CI](https://github.com/MikeBergmann/termdriver2-rp2350-geek/actions/workflows/ci.yml/badge.svg)](https://github.com/MikeBergmann/termdriver2-rp2350-geek/actions/workflows/ci.yml)
 
